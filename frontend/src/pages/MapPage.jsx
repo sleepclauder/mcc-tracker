@@ -6,7 +6,7 @@ import { useAuth } from '../hooks/useAuth';
 import { useNavigate } from 'react-router-dom';
 import { MCC_LABELS, MCC_ICONS } from '../utils/mcc';
 import { CITY_KEY } from '../utils/cities';
-import { MapPin, List, Info } from '../components/Icons';
+import { MapPin, List, Info, ArrowLeft } from '../components/Icons';
 import Toast from '../components/Toast';
 import { getBestCashbackForMcc, BANK_CATEGORIES } from '../utils/bankMcc';
 import client from '../api/client';
@@ -83,6 +83,30 @@ export default function MapPage() {
   }, []);
   const [geoStatus, setGeoStatus] = useState('idle');
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const filterBarRef = useRef(null);
+  const [filterScroll, setFilterScroll] = useState({ left: false, right: false });
+
+  const updateFilterScroll = useCallback(() => {
+    const el = filterBarRef.current;
+    if (!el) return;
+    setFilterScroll({
+      left: el.scrollLeft > 2,
+      right: el.scrollLeft + el.clientWidth < el.scrollWidth - 2,
+    });
+  }, []);
+
+  const scrollFilterBar = useCallback((dir) => {
+    filterBarRef.current?.scrollBy({ left: dir * 160, behavior: 'smooth' });
+  }, []);
+
+  const handleFilterWheel = useCallback((e) => {
+    const el = filterBarRef.current;
+    if (!el || el.scrollWidth <= el.clientWidth) return;
+    if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) {
+      el.scrollLeft += e.deltaY;
+      e.preventDefault();
+    }
+  }, []);
   const [query, setQuery] = useState('');
   const [selectedMccs, setSelectedMccs] = useState(() => {
     try { const s = sessionStorage.getItem('cb_filter_mccs'); if (s) return new Set(JSON.parse(s)); } catch {}
@@ -204,6 +228,19 @@ export default function MapPage() {
     return true;
   });
 
+  useEffect(() => {
+    const raf = requestAnimationFrame(updateFilterScroll);
+    const el = filterBarRef.current;
+    const ro = el && typeof ResizeObserver !== 'undefined' ? new ResizeObserver(updateFilterScroll) : null;
+    ro?.observe(el);
+    window.addEventListener('resize', updateFilterScroll);
+    return () => {
+      cancelAnimationFrame(raf);
+      ro?.disconnect();
+      window.removeEventListener('resize', updateFilterScroll);
+    };
+  }, [updateFilterScroll, selectedBank, sidebarOpen]);
+
   const hm = hoveredState?.merchant;
 
   return (
@@ -310,40 +347,65 @@ export default function MapPage() {
             {geoStatus === 'loading' ? '…' : <MapPin size={18} />}
           </button>
           <div className="filter-bar">
-            <select
-              className="bank-filter-select"
-              value={selectedBank || ''}
-              onChange={handleBankChange}
+            {filterScroll.left && (
+              <button
+                className="filter-bar-nav filter-bar-nav--left"
+                onClick={() => scrollFilterBar(-1)}
+                aria-label="Прокрутить фильтры влево"
+              >
+                <ArrowLeft size={14} />
+              </button>
+            )}
+            <div
+              className={`filter-bar-scroll${filterScroll.left ? ' is-scrolled' : ''}${filterScroll.right ? ' has-more' : ''}`}
+              ref={filterBarRef}
+              onScroll={updateFilterScroll}
+              onWheel={handleFilterWheel}
             >
-              <option value="">Все банки</option>
-              {Object.keys(BANK_CATEGORIES).map(bank => (
-                <option key={bank} value={bank}>{bank}</option>
-              ))}
-            </select>
-            <span className="filter-bar-divider" />
-            {selectedBank
-              ? (BANK_CATEGORIES[selectedBank] || []).map(cat => (
-                  <button
-                    key={cat.name}
-                    className={`mcc-chip${selectedBankCategories.has(cat.name) ? ' mcc-chip--active' : ''}`}
-                    onClick={() => toggleBankCategory(cat.name)}
-                  >
-                    {cat.name}
-                  </button>
-                ))
-              : MCC_CATEGORIES.map(({ mcc, label, icon }) => (
-                  <button
-                    key={mcc}
-                    className={`mcc-chip${selectedMccs.has(mcc) ? ' mcc-chip--active' : ''}`}
-                    onClick={() => toggleMcc(mcc)}
-                  >
-                    {icon} {label}
-                  </button>
-                ))
-            }
-            {(selectedMccs.size > 0 || selectedBankCategories.size > 0) && (
-              <button className="mcc-chip-clear" onClick={clearFilters}>
-                Сбросить
+              <select
+                className="bank-filter-select"
+                value={selectedBank || ''}
+                onChange={handleBankChange}
+              >
+                <option value="">Все банки</option>
+                {Object.keys(BANK_CATEGORIES).map(bank => (
+                  <option key={bank} value={bank}>{bank}</option>
+                ))}
+              </select>
+              <span className="filter-bar-divider" />
+              {selectedBank
+                ? (BANK_CATEGORIES[selectedBank] || []).map(cat => (
+                    <button
+                      key={cat.name}
+                      className={`mcc-chip${selectedBankCategories.has(cat.name) ? ' mcc-chip--active' : ''}`}
+                      onClick={() => toggleBankCategory(cat.name)}
+                    >
+                      {cat.name}
+                    </button>
+                  ))
+                : MCC_CATEGORIES.map(({ mcc, label, icon }) => (
+                    <button
+                      key={mcc}
+                      className={`mcc-chip${selectedMccs.has(mcc) ? ' mcc-chip--active' : ''}`}
+                      onClick={() => toggleMcc(mcc)}
+                    >
+                      {icon} {label}
+                    </button>
+                  ))
+              }
+              {(selectedMccs.size > 0 || selectedBankCategories.size > 0) && (
+                <button className="mcc-chip-clear" onClick={clearFilters}>
+                  Сбросить
+                </button>
+              )}
+            </div>
+            {filterScroll.right && (
+              <button
+                className="filter-bar-nav filter-bar-nav--right"
+                onClick={() => scrollFilterBar(1)}
+                aria-label="Прокрутить фильтры вправо"
+              >
+                <ArrowLeft size={14} style={{ transform: 'scaleX(-1)' }} />
               </button>
             )}
           </div>
