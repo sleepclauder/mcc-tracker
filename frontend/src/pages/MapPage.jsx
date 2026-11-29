@@ -6,7 +6,7 @@ import { useAuth } from '../hooks/useAuth';
 import { useNavigate } from 'react-router-dom';
 import { MCC_LABELS, MCC_ICONS } from '../utils/mcc';
 import { CITY_KEY } from '../utils/cities';
-import { MapPin, List } from '../components/Icons';
+import { MapPin, List, Info } from '../components/Icons';
 import Toast from '../components/Toast';
 import { getBestCashbackForMcc, BANK_CATEGORIES } from '../utils/bankMcc';
 import client from '../api/client';
@@ -219,6 +219,14 @@ export default function MapPage() {
           <span>Чек<span style={{color:'#e53935'}}>Бэк</span></span>
         </span>
         <div className="header-controls">
+          <button
+            className="btn-icon"
+            onClick={() => navigate('/about')}
+            title="О проекте"
+            aria-label="О проекте"
+          >
+            <Info size={18} />
+          </button>
           {authenticated && userEmail
             ? <UserMenu
                 email={userEmail}
